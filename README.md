@@ -344,6 +344,39 @@ This method returns a promise that resolves to a `ProgressDialog` object.
 
 Sends command to GUI to add/update/delete devices or to update the status of a device.
 
+**Prerequisite:** the second argument of the constructor (`communicationStateId`) must be set.
+Use `true` to use the standard state `info.deviceManager` or provide your own state ID.
+The state is created automatically, and its ID is reported to the GUI via `getInstanceInfo()`
+(if you override `getInstanceInfo()`, keep `communicationStateId` in the result).
+Without it, `sendCommandToGui` throws `Communication state not found`.
+
+```ts
+class MyAdapterDeviceManagement extends DeviceManagement<MyAdapter> {
+    constructor(adapter: MyAdapter) {
+        super(adapter, true); // use `info.deviceManager` for communication with GUI
+    }
+}
+
+// or in the adapter
+this.deviceManagement = new MyAdapterDeviceManagement(this);
+```
+
+Supported commands:
+
+| Command                                          | Description                                                                                                                                                                                                                                                                   |
+|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `{ command: 'all' }`                             | GUI reloads the whole device list (calls `loadDevices()` again).                                                                                                                                                                                                              |
+| `{ command: 'infoUpdate', deviceId, info? }`     | Adds or updates one device card. If `info` is given, the GUI uses it directly (handlers of actions and controls are kept in the backend). Without `info` the GUI requests it via `dm:deviceInfo`, so `getDeviceInfo(deviceId)` must be overridden.                         |
+| `{ command: 'statusUpdate', deviceId, status? }` | Updates only the status (connection, rssi, battery, warning) of one card. Without `status` the GUI requests it via `dm:deviceStatus`, so `getDeviceStatus(deviceId)` must be overridden. Name, colors, actions and controls are not changed, use `infoUpdate` for that. |
+| `{ command: 'delete', deviceId }`                | Removes the card of the device from the GUI.                                                                                                                                                                                                                                  |
+
+```ts
+// new device was found
+await this.sendCommandToGui({ command: 'infoUpdate', deviceId: info.id, info });
+// device was removed
+await this.sendCommandToGui({ command: 'delete', deviceId: 'uniqieID' });
+```
+
 **It is suggested** to use the state's ID directly in the DeviceInfo structure instead of sending the command every time to GUI on status update.
 
 See the example below:
@@ -672,6 +705,9 @@ These names are supported for backward compatibility. Prefer the names from the 
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Added documentation for `sendCommandToGui`. The device cache is now updated on `infoUpdate` and `delete` commands (#21)
+
 ### 3.2.1 (2026-09-18)
 - (@GermanBluefox) Updated packages
 
