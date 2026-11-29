@@ -43,8 +43,23 @@ class DeviceManagement {
         }
     }
     async sendCommandToGui(command) {
+        var _a, _b;
         if (this.communicationStateId) {
-            await this.adapter.setState(this.communicationStateId, JSON.stringify(command), true);
+            let guiCommand;
+            if (command.command === 'infoUpdate' && command.info) {
+                // keep our cache in sync, so actions and controls of new/updated devices work
+                const info = command.info;
+                (_a = this.devices) === null || _a === void 0 ? void 0 : _a.set(JSON.stringify(command.deviceId), info);
+                // remove handler functions to send it as JSON
+                guiCommand = Object.assign(Object.assign({}, command), { info: Object.assign(Object.assign({}, info), { actions: convertActions(info.actions), controls: convertControls(info.controls) }) });
+            }
+            else {
+                if (command.command === 'delete') {
+                    (_b = this.devices) === null || _b === void 0 ? void 0 : _b.delete(JSON.stringify(command.deviceId));
+                }
+                guiCommand = command;
+            }
+            await this.adapter.setState(this.communicationStateId, JSON.stringify(guiCommand), true);
         }
         else {
             throw new Error('Communication state not found');
@@ -235,7 +250,7 @@ class DeviceManagement {
         void this.handleMessage(obj).catch(this.log.error);
     }
     async handleMessage(msg) {
-        var _a;
+        var _a, _b;
         this.log.debug(`DeviceManagement received: ${JSON.stringify(msg)}`);
         switch (msg.command) {
             case 'dm:instanceInfo': {
@@ -262,6 +277,7 @@ class DeviceManagement {
             }
             case 'dm:deviceInfo': {
                 const deviceInfo = await this.getDeviceInfo(msg.message);
+                (_a = this.devices) === null || _a === void 0 ? void 0 : _a.set(JSON.stringify(msg.message), deviceInfo);
                 this.sendReply(Object.assign(Object.assign({}, deviceInfo), { actions: convertActions(deviceInfo.actions), controls: convertControls(deviceInfo.controls) }), msg);
                 return;
             }
@@ -298,7 +314,7 @@ class DeviceManagement {
                 if ('update' in result) {
                     // special handling for update responses (we need to update our cache and convert actions/controls before sending to GUI)
                     const update = result.update;
-                    (_a = this.devices) === null || _a === void 0 ? void 0 : _a.set(JSON.stringify(update.id), update);
+                    (_b = this.devices) === null || _b === void 0 ? void 0 : _b.set(JSON.stringify(update.id), update);
                     context.sendFinalResult({
                         update: Object.assign(Object.assign({}, update), { actions: convertActions(update.actions), controls: convertControls(update.controls) }),
                     });

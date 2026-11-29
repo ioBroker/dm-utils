@@ -2,7 +2,7 @@ import type { AdapterInstance } from '@iobroker/adapter-core';
 import type { ActionContext } from './ActionContext';
 import type { ProgressDialog } from './ProgressDialog';
 import { type ActionButton, type DeviceDetails, type DeviceId, type DeviceInfo, type DeviceStatus, type ErrorResponse, type InstanceDetails, type JsonFormData, type JsonFormSchema, type RetVal } from './types';
-import type { BackendToGuiCommand, DeviceRefreshResponse, InstanceRefreshResponse } from './types/base';
+import type { BackendToGuiCommand, BackendToGuiCommandDeviceInfoUpdate, DeviceRefreshResponse, InstanceRefreshResponse } from './types/base';
 import type { ProgressOptions } from './types/common';
 export type DeviceLoadContext<TId extends DeviceId> = {
     addDevice(device: DeviceInfo<TId>): void;
@@ -17,7 +17,9 @@ export declare abstract class DeviceManagement<TAdapter extends AdapterInstance 
     private readonly messageContexts;
     constructor(adapter: TAdapter, communicationStateId?: string | boolean);
     private ensureCommunicationState;
-    protected sendCommandToGui(command: BackendToGuiCommand<TId>): Promise<void>;
+    protected sendCommandToGui(command: BackendToGuiCommand<TId> | (Omit<BackendToGuiCommandDeviceInfoUpdate<TId>, 'info'> & {
+        info?: DeviceInfo<TId>;
+    })): Promise<void>;
     protected get log(): ioBroker.Logger;
     protected getInstanceInfo(): RetVal<InstanceDetails>;
     protected abstract loadDevices(context: DeviceLoadContext<TId>): RetVal<void>;
