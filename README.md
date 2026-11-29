@@ -705,7 +705,7 @@ These names are supported for backward compatibility. Prefer the names from the 
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 3.2.2 (2026-11-29)
 - (@GermanBluefox) Added documentation for `sendCommandToGui`. The device cache is now updated on `infoUpdate` and `delete` commands (#21)
 
 ### 3.2.1 (2026-09-18)
