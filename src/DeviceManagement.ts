@@ -18,6 +18,7 @@ import {
 import type * as api from './types/api';
 import type {
     BackendToGuiCommand,
+    BackendToGuiCommandDeviceInfoUpdate,
     ControlState,
     DeviceControl,
     DeviceRefreshResponse,
@@ -84,9 +85,33 @@ export abstract class DeviceManagement<
         }
     }
 
-    protected async sendCommandToGui(command: BackendToGuiCommand<TId>): Promise<void> {
+    protected async sendCommandToGui(
+        command:
+            | BackendToGuiCommand<TId>
+            | (Omit<BackendToGuiCommandDeviceInfoUpdate<TId>, 'info'> & { info?: DeviceInfo<TId> }),
+    ): Promise<void> {
         if (this.communicationStateId) {
-            await this.adapter.setState(this.communicationStateId, JSON.stringify(command), true);
+            let guiCommand: BackendToGuiCommand<TId>;
+            if (command.command === 'infoUpdate' && command.info) {
+                // keep our cache in sync, so actions and controls of new/updated devices work
+                const info = command.info as DeviceInfo<TId>;
+                this.devices?.set(JSON.stringify(command.deviceId), info);
+                // remove handler functions to send it as JSON
+                guiCommand = {
+                    ...command,
+                    info: {
+                        ...info,
+                        actions: convertActions(info.actions),
+                        controls: convertControls(info.controls),
+                    },
+                };
+            } else {
+                if (command.command === 'delete') {
+                    this.devices?.delete(JSON.stringify(command.deviceId));
+                }
+                guiCommand = command as BackendToGuiCommand<TId>;
+            }
+            await this.adapter.setState(this.communicationStateId, JSON.stringify(guiCommand), true);
         } else {
             throw new Error('Communication state not found');
         }
@@ -339,6 +364,7 @@ export abstract class DeviceManagement<
             }
             case 'dm:deviceInfo': {
                 const deviceInfo = await this.getDeviceInfo(msg.message as TId);
+                this.devices?.set(JSON.stringify(msg.message), deviceInfo);
                 this.sendReply<api.DeviceInfo>(
                     {
                         ...deviceInfo,
