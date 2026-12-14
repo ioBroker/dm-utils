@@ -794,7 +794,7 @@ These names are supported for backward compatibility. Prefer the names from the 
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 3.3.0 (2026-12-14)
 - (@GermanBluefox) Controls can have a media `role`: the GUI shows them as one player
 - (@GermanBluefox) Actions and controls can be marked with `needsConnection`: hidden or disabled while the device is offline
 - (@GermanBluefox) A control with `stateId` and without `getStateHandler` gets the value of its state
