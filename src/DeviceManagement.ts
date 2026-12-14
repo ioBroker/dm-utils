@@ -314,6 +314,10 @@ export abstract class DeviceManagement<
             };
         }
         if (!control.getStateHandler) {
+            if (control.stateId) {
+                // Without a handler of its own, the value of the control is the value of its state
+                return this.readControlState(control.stateId);
+            }
             this.log.warn(`Device get state ${controlId} on ${jsonId} is disabled because it has no handler`);
             return {
                 error: {
@@ -324,6 +328,22 @@ export abstract class DeviceManagement<
         }
 
         return control.getStateHandler(deviceId, controlId, context);
+    }
+
+    /** The state of a control that has a `stateId` but no `getStateHandler` */
+    private async readControlState(stateId: string): Promise<ErrorResponse | ioBroker.State> {
+        try {
+            const state = await this.adapter.getForeignStateAsync(stateId);
+            // A state without a value yet: `ts` 0 tells the GUI that there is nothing newer to show
+            return state ?? { val: null, ack: true, ts: 0, lc: 0, from: '' };
+        } catch (e) {
+            return {
+                error: {
+                    code: ErrorCodes.E_DEVICE_GET_STATE_UNKNOWN,
+                    message: `Cannot read the state ${stateId}: ${(e as Error).message}`,
+                },
+            };
+        }
     }
 
     private onMessage(obj: ioBroker.Message): void {

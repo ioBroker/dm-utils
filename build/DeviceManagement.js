@@ -233,6 +233,10 @@ class DeviceManagement {
             };
         }
         if (!control.getStateHandler) {
+            if (control.stateId) {
+                // Without a handler of its own, the value of the control is the value of its state
+                return this.readControlState(control.stateId);
+            }
             this.log.warn(`Device get state ${controlId} on ${jsonId} is disabled because it has no handler`);
             return {
                 error: {
@@ -242,6 +246,22 @@ class DeviceManagement {
             };
         }
         return control.getStateHandler(deviceId, controlId, context);
+    }
+    /** The state of a control that has a `stateId` but no `getStateHandler` */
+    async readControlState(stateId) {
+        try {
+            const state = await this.adapter.getForeignStateAsync(stateId);
+            // A state without a value yet: `ts` 0 tells the GUI that there is nothing newer to show
+            return state !== null && state !== void 0 ? state : { val: null, ack: true, ts: 0, lc: 0, from: '' };
+        }
+        catch (e) {
+            return {
+                error: {
+                    code: types_1.ErrorCodes.E_DEVICE_GET_STATE_UNKNOWN,
+                    message: `Cannot read the state ${stateId}: ${e.message}`,
+                },
+            };
+        }
     }
     onMessage(obj) {
         if (!obj.command.startsWith('dm:')) {

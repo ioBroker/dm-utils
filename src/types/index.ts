@@ -10,6 +10,7 @@ export type {
     ChannelInfo,
     Color,
     ControlBase,
+    ControlRole,
     ControlState,
     DeviceRefresh,
     IndicatorColor,

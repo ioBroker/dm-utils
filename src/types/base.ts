@@ -22,6 +22,82 @@ export type ControlState = string | number | boolean | null;
  */
 export type ActionPlacement = 'footer' | 'status';
 
+/**
+ * Role of a control in a media player or a camera, named like the roles of ioBroker states.
+ *
+ * **Media player**: the GUI puts all controls of a device that have one of these roles together into one player
+ * (cover, title, progress, transport buttons and volume) instead of listing them one below the other. A control of
+ * type `info` only shows its value; every other type can be clicked or moved.
+ *
+ * - `media.state`: playing (`true`) or not. Type `icon` or `switch`: the play button sends `true` to play and `false`
+ *   to pause. Type `info`: only the state, the buttons `button.play`, `button.pause` and `button.stop` do the rest
+ * - `button.play`, `button.pause`, `button.stop`, `button.prev`, `button.next`: type `button`, they send `true`
+ * - `level.volume`: type `slider`. The range comes from `min`/`max` or from the object of the state, default 0-100
+ * - `media.mute`: `true` while muted
+ * - `media.mode.shuffle`: boolean
+ * - `media.mode.repeat`: boolean, or a number from 0 to `max` (default 2): 0 = off, 1 = all, 2 = one. A click sends
+ *   the next one
+ * - `media.seek`: type `slider`, the position in percent (0-100). Makes the progress bar draggable
+ * - `media.cover`: URL or `data:` URL of the cover
+ * - `media.title`, `media.artist`, `media.album`: text
+ * - `media.input`: the source, e.g. the name of the streaming service or the radio station
+ * - `media.elapsed`, `media.duration`: seconds as a number, or a text `(H:)MM:SS`. While playing, the GUI lets the
+ *   elapsed time run on by itself between two updates
+ *
+ * **Camera**: a device with a control `link.camera` shows its picture on the card. A click on it opens the camera
+ * big, with the PTZ buttons and the events. Without `link.camera`, the other camera roles are ordinary controls.
+ *
+ * - `link.camera`: type `info`, the picture: a `data:` URL or the URL of a picture. The GUI asks for it with
+ *   `getStateHandler` (or reads `stateId`): on the card every `refreshInterval` ms (default 10000; 0: only after a
+ *   click, e.g. if a picture costs much), in the big view one picture after the other. A URL that is not a `data:`
+ *   URL gets the parameter `_ts`, so the browser does not show it from its cache
+ * - `button.camera.up`, `button.camera.down`, `button.camera.left`, `button.camera.right`, `button.camera.zoomin`,
+ *   `button.camera.zoomout`: type `button`. A click sends `true`: the camera moves one step. While the button is
+ *   held, the GUI sends `true` again every 400 ms, and `false` when it is let go: let each `true` move the camera
+ *   for about a second, so it stops by itself when the page is closed
+ * - `button.camera.home`: type `button`, moves the camera to its home position
+ * - `level.camera.ptz`: type `select`, the presets of the camera in `options`: a click on one sends its value
+ * - `sensor.motion`: `true` while there is motion. `sensor.motion.person`, `sensor.motion.vehicle`,
+ *   `sensor.motion.animal`, `sensor.motion.face`, `sensor.motion.package`: `true` while the camera sees one.
+ *   `sensor.doorbell`: `true` while someone rings. The GUI shows the active ones on the picture, and in the big view
+ *   also when each one was last
+ */
+export type ControlRole =
+    | 'media.state'
+    | 'button.play'
+    | 'button.pause'
+    | 'button.stop'
+    | 'button.prev'
+    | 'button.next'
+    | 'level.volume'
+    | 'media.mute'
+    | 'media.mode.shuffle'
+    | 'media.mode.repeat'
+    | 'media.seek'
+    | 'media.cover'
+    | 'media.title'
+    | 'media.artist'
+    | 'media.album'
+    | 'media.input'
+    | 'media.elapsed'
+    | 'media.duration'
+    | 'link.camera'
+    | 'button.camera.up'
+    | 'button.camera.down'
+    | 'button.camera.left'
+    | 'button.camera.right'
+    | 'button.camera.zoomin'
+    | 'button.camera.zoomout'
+    | 'button.camera.home'
+    | 'level.camera.ptz'
+    | 'sensor.motion'
+    | 'sensor.motion.person'
+    | 'sensor.motion.vehicle'
+    | 'sensor.motion.animal'
+    | 'sensor.motion.face'
+    | 'sensor.motion.package'
+    | 'sensor.doorbell';
+
 export interface ActionBase<T extends ActionType> {
     /** Unique (for this adapter) action ID. It could be the name from ACTIONS too, but in this case some predefined appearance will be applied */
     id: string;
@@ -102,6 +178,11 @@ export interface ActionBase<T extends ActionType> {
     variant?: 'text' | 'outlined' | 'contained';
     /** Where the button is rendered. Default `footer` */
     placement?: ActionPlacement;
+    /**
+     * Only for device actions: the action works only while the device is connected. The GUI hides it while the
+     * `connection` of the device status is `disconnected`, e.g. "say something" on a speaker that is offline.
+     */
+    needsConnection?: boolean;
 }
 
 /**
@@ -229,6 +310,16 @@ export interface ControlBaseGeneric {
     channel?: ChannelInfo;
     // This control will belong to a specific group. It is required that before the element with id="groupName" and type="group" exists
     group?: string;
+    /**
+     * What the control does in a media player or a camera. The GUI shows all controls of a device with such a role as
+     * one player or camera instead of one below the other; older GUIs ignore it. See {@link ControlRole}.
+     */
+    role?: ControlRole;
+    /**
+     * The control works only while the device is connected. While the `connection` of the device status is
+     * `disconnected`, the GUI disables it, and if no other control is left, the control button of the card is hidden.
+     */
+    needsConnection?: boolean;
 }
 
 export interface ControlBaseButton extends ControlBaseGeneric {
@@ -341,6 +432,11 @@ export interface ControlBaseInfo extends ControlBaseGeneric {
     showSemicolon?: boolean; // Show after label the semicolon
     textFalse?: ioBroker.StringOrTranslated;
     textTrue?: ioBroker.StringOrTranslated;
+    /**
+     * Only with the role `link.camera`: milliseconds between two pictures on the card, default 10000. 0: a picture
+     * only after a click, e.g. if each one costs seconds and CPU. The big view asks for one picture after the other.
+     */
+    refreshInterval?: number;
 }
 
 export interface ControlBaseHeader extends ControlBaseGeneric {
@@ -386,6 +482,8 @@ export interface ControlBase extends ControlBaseGeneric {
     showSemicolon?: boolean; // Show after label the semicolon by info
     textFalse?: ioBroker.StringOrTranslated;
     textTrue?: ioBroker.StringOrTranslated;
+    /** Only with the role `link.camera`: milliseconds between two pictures on the card, see {@link ControlBaseInfo} */
+    refreshInterval?: number;
 }
 
 export interface DeviceControl<TType extends ActionType = 'api', TId extends DeviceId = DeviceId> extends ControlBase {

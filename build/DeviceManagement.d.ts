@@ -32,6 +32,8 @@ export declare abstract class DeviceManagement<TAdapter extends AdapterInstance 
     private handleDeviceAction;
     private handleDeviceControl;
     private handleDeviceControlState;
+    /** The state of a control that has a `stateId` but no `getStateHandler` */
+    private readControlState;
     private onMessage;
     private handleMessage;
     private sendReply;

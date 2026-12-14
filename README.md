@@ -595,6 +595,93 @@ actions: [
 
 `title` and `description` may also be translated objects (`{ en: 'Reboot', de: 'Neustart' }`). If you provide both `title` and `icon`, the icon is shown in front of the text.
 
+## Media player
+
+Give the controls of a player a `role`, named like the roles of ioBroker states. The GUI then shows them together as one player, with the cover, title and artist, the progress, the transport buttons and the volume, instead of one control below the other. Older GUIs ignore `role` and show the controls as before.
+
+```ts
+controls: [
+    // playing or not: the play button sends true (play) or false (pause)
+    { id: 'play', type: 'icon', role: 'media.state', stateId: 'adapter.0.dev.playing', handler: ... },
+    { id: 'prev', type: 'button', role: 'button.prev', handler: ... },
+    { id: 'next', type: 'button', role: 'button.next', handler: ... },
+    { id: 'volume', type: 'slider', role: 'level.volume', min: 0, max: 100, stateId: 'adapter.0.dev.volume', handler: ... },
+    { id: 'shuffle', type: 'icon', role: 'media.mode.shuffle', stateId: 'adapter.0.dev.shuffle', handler: ... },
+    { id: 'repeat', type: 'icon', role: 'media.mode.repeat', stateId: 'adapter.0.dev.repeat', handler: ... },
+    // only shown: type 'info'
+    { id: 'cover', type: 'info', role: 'media.cover', stateId: 'adapter.0.dev.cover' },
+    { id: 'title', type: 'info', role: 'media.title', stateId: 'adapter.0.dev.title' },
+    { id: 'artist', type: 'info', role: 'media.artist', stateId: 'adapter.0.dev.artist' },
+    { id: 'elapsed', type: 'info', role: 'media.elapsed', stateId: 'adapter.0.dev.elapsed' },
+    { id: 'duration', type: 'info', role: 'media.duration', stateId: 'adapter.0.dev.duration' },
+],
+```
+
+| Role                                                                       | Type                       | Value                                                                               |
+| -------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
+| `media.state`                                                              | `icon`, `switch` or `info` | `true` while playing. As `info` it only shows the state and the buttons do the rest |
+| `button.play`, `button.pause`, `button.stop`, `button.prev`, `button.next` | `button`                   | sends `true`                                                                        |
+| `level.volume`                                                             | `slider`                   | range from `min`/`max` or from the object of the state, default 0-100               |
+| `media.mute`                                                               | `icon` or `info`           | `true` while muted                                                                  |
+| `media.mode.shuffle`                                                       | `icon` or `info`           | boolean                                                                             |
+| `media.mode.repeat`                                                        | `icon` or `info`           | boolean, or a number from 0 to `max` (default 2): 0 = off, 1 = all, 2 = one         |
+| `media.seek`                                                               | `slider`                   | position in percent (0-100), makes the progress bar draggable                       |
+| `media.cover`                                                              | `info`                     | URL or `data:` URL                                                                  |
+| `media.title`, `media.artist`, `media.album`                               | `info`                     | text                                                                                |
+| `media.input`                                                              | `info`                     | the source, e.g. the streaming service or the radio station                         |
+| `media.elapsed`, `media.duration`                                          | `info`                     | seconds, or a text `(H:)MM:SS`. While playing, the elapsed time runs on in the GUI  |
+
+A control of type `info` only shows its value. Controls without a role are shown below the player as usual.
+
+A control with a `stateId` and without a `getStateHandler` gets the value of that state.
+
+## Camera
+
+A device with a control of the role `link.camera` shows the picture of the camera on its card. A click on it opens the camera big, with the PTZ buttons, the presets and the events of the camera. Without `link.camera`, the other camera roles are ordinary controls. Older GUIs ignore `role`: keep the picture in `customInfo` for them (e.g. `imageSendTo`), a GUI that knows the camera roles shows the camera instead of `customInfo`.
+
+```ts
+controls: [
+    // the picture: a data: URL from getStateHandler, on the card every 10 seconds
+    {
+        id: 'picture',
+        type: 'info',
+        role: 'link.camera',
+        refreshInterval: 10000,
+        getStateHandler: async () => ({ val: await getPictureAsDataUrl(), ack: true, ts: Date.now(), lc: Date.now(), from: '' }),
+    },
+    // true: one step or, while held, every 400 ms; false: let go
+    { id: 'left', type: 'button', role: 'button.camera.left', handler: (deviceId, controlId, value) => (value ? move(-1, 0) : stop()) },
+    { id: 'right', type: 'button', role: 'button.camera.right', handler: ... },
+    { id: 'home', type: 'button', role: 'button.camera.home', handler: ... },
+    { id: 'presets', type: 'select', role: 'level.camera.ptz', options: [{ value: '1', label: 'Door' }], handler: ... },
+    // events: true while active
+    { id: 'motion', type: 'info', role: 'sensor.motion', stateId: 'adapter.0.cam.motion' },
+    { id: 'person', type: 'info', role: 'sensor.motion.person', stateId: 'adapter.0.cam.person' },
+],
+```
+
+| Role                                                                                                                                                       | Type     | Value                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `link.camera`                                                                                                                                              | `info`   | `data:` URL or URL of the picture. On the card every `refreshInterval` ms (default 10000, 0: only after a click), big one after the other |
+| `button.camera.up`, `button.camera.down`, `button.camera.left`, `button.camera.right`, `button.camera.zoomin`, `button.camera.zoomout`                     | `button` | `true`: one step; while held `true` every 400 ms and `false` when let go. Let each `true` move about a second                             |
+| `button.camera.home`                                                                                                                                       | `button` | sends `true`: the home position                                                                                                           |
+| `level.camera.ptz`                                                                                                                                         | `select` | the presets in `options`, a click sends the value                                                                                         |
+| `sensor.motion`, `sensor.motion.person`, `sensor.motion.vehicle`, `sensor.motion.animal`, `sensor.motion.face`, `sensor.motion.package`, `sensor.doorbell` | `info`   | `true` while active. The GUI shows the active ones on the picture, and in the big view when each one was last                             |
+
+A URL that is not a `data:` URL gets the parameter `_ts` with each request, so the browser does not take the picture from its cache.
+
+## Actions and controls that need a connection
+
+Set `needsConnection: true` on a device action or a control that cannot work while the device is offline. While the `connection` of the device status is `disconnected`, the GUI hides such actions and disables such controls. If no control without `needsConnection` is left, the control button of the card is hidden too.
+
+```ts
+actions: [
+    { id: 'say', icon: 'play', description: 'Say something', needsConnection: true, handler: ... },
+    // stays visible: it is meant for a device that is offline
+    { id: 'wake', icon: 'web', description: 'Wake on LAN', handler: ... },
+],
+```
+
 ## Migration from 1.x/2.x to 3.x
 
 Between versions 1.x/2.x and 3.x, there are some breaking changes. Please also have a look at the changelog below for more information.
@@ -641,37 +728,39 @@ Icons are resolved by the action/control `id` or by the `icon` property. You can
 
 ### Action and control icons (by name)
 
-| Name(s)                   | MUI Icon          | Description                    |
-| ------------------------- | ----------------- | ------------------------------ |
-| `edit`, `rename`          | Edit              | Edit or rename an item         |
-| `delete`                  | Delete            | Delete an item                 |
-| `refresh`                 | Refresh           | Refresh / reload               |
-| `newDevice`, `new`, `add` | Add               | Add or create a new item       |
-| `discover`, `search`      | Search            | Discover or search for devices |
-| `unpairDevice`, `unpair`  | LinkOff           | Unpair / unlink a device       |
-| `pairDevice`, `pair`      | Link              | Pair / link a device           |
-| `identify`                | NotListedLocation | Identify / locate a device     |
-| `play`                    | PlayArrow         | Start playback                 |
-| `stop`                    | Stop              | Stop playback                  |
-| `pause`                   | Pause             | Pause playback                 |
-| `forward`, `next`         | FastForward       | Skip forward / next track      |
-| `rewind`, `previous`      | FastRewind        | Skip backward / previous track |
-| `lamp`, `light`           | Lightbulb         | Light / lamp control           |
-| `backlight`               | Fluorescent       | Backlight control              |
-| `dimmer`                  | WbIncandescent    | Dimmer control                 |
-| `socket`                  | Power             | Power socket control           |
-| `settings`                | Settings          | Settings / configuration       |
-| `users`, `group`          | Group             | User group                     |
-| `user`                    | Person            | Single user                    |
-| `update`                  | Upgrade           | Update / upgrade               |
-| `qrcode`                  | QrCode            | QR code                        |
-| `info`                    | Info              | Information                    |
-| `lines`                   | Article           | Text lines / log               |
-| `web`                     | Launch            | Open web link                  |
-| `battery`                 | BatteryFull       | Battery                        |
-| `batteryLow`              | BatteryAlert      | Empty / low battery            |
-| `batteryAlert`            | BatteryAlert      | Empty / low battery            |
-| `batteryCharging`         | BatteryChargingFull | Charging battery             |
+| Name(s)                   | MUI Icon            | Description                    |
+| ------------------------- | ------------------- | ------------------------------ |
+| `edit`, `rename`          | Edit                | Edit or rename an item         |
+| `delete`                  | Delete              | Delete an item                 |
+| `refresh`                 | Refresh             | Refresh / reload               |
+| `newDevice`, `new`, `add` | Add                 | Add or create a new item       |
+| `discover`, `search`      | Search              | Discover or search for devices |
+| `unpairDevice`, `unpair`  | LinkOff             | Unpair / unlink a device       |
+| `pairDevice`, `pair`      | Link                | Pair / link a device           |
+| `identify`                | NotListedLocation   | Identify / locate a device     |
+| `play`                    | PlayArrow           | Start playback                 |
+| `stop`                    | Stop                | Stop playback                  |
+| `pause`                   | Pause               | Pause playback                 |
+| `forward`                 | FastForward         | Skip forward                   |
+| `next`                    | SkipNext            | Next track                     |
+| `rewind`                  | FastRewind          | Skip backward                  |
+| `previous`                | SkipPrevious        | Previous track                 |
+| `lamp`, `light`           | Lightbulb           | Light / lamp control           |
+| `backlight`               | Fluorescent         | Backlight control              |
+| `dimmer`                  | WbIncandescent      | Dimmer control                 |
+| `socket`                  | Power               | Power socket control           |
+| `settings`                | Settings            | Settings / configuration       |
+| `users`, `group`          | Group               | User group                     |
+| `user`                    | Person              | Single user                    |
+| `update`                  | Upgrade             | Update / upgrade               |
+| `qrcode`                  | QrCode              | QR code                        |
+| `info`                    | Info                | Information                    |
+| `lines`                   | Article             | Text lines / log               |
+| `web`                     | Launch              | Open web link                  |
+| `battery`                 | BatteryFull         | Battery                        |
+| `batteryLow`              | BatteryAlert        | Empty / low battery            |
+| `batteryAlert`            | BatteryAlert        | Empty / low battery            |
+| `batteryCharging`         | BatteryChargingFull | Charging battery               |
 
 Any unrecognized name renders a **QuestionMark** icon as fallback, except if the action has a `title` (see [Text buttons instead of icons](#text-buttons-instead-of-icons)) — in that case no icon is shown at all.
 
@@ -705,6 +794,12 @@ These names are supported for backward compatibility. Prefer the names from the 
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Controls can have a media `role`: the GUI shows them as one player
+- (@GermanBluefox) Actions and controls can be marked with `needsConnection`: hidden or disabled while the device is offline
+- (@GermanBluefox) A control with `stateId` and without `getStateHandler` gets the value of its state
+- (@GermanBluefox) Camera roles: picture on the card, big view with PTZ and events
+
 ### 3.2.2 (2026-11-29)
 - (@GermanBluefox) Added documentation for `sendCommandToGui`. The device cache is now updated on `infoUpdate` and `delete` commands (#21)
 
